@@ -1,10 +1,17 @@
 {
   "mcpServers": {
     "mem0": {
-      "type": "http",
-      "url": "https://mcp.mem0.ai/mcp/",
-      "headers": {
-        "Authorization": "Token ${MEM0_API_KEY}"
+      "command": "python3",
+      "args": ["./scripts/mem0_mcp_server.py"],
+      "cwd": ".",
+      "env": {
+        "MEM0_MODE": "${MEM0_MODE:-self_hosted}",
+        "MEM0_BASE_URL": "${MEM0_BASE_URL}",
+        "MEM0_API_KEY": "${MEM0_API_KEY}",
+        "MEM0_USER_ID": "${MEM0_USER_ID}",
+        "MEM0_AGENT_ID": "${MEM0_AGENT_ID:-codex}",
+        "MEM0_APP_ID": "${MEM0_APP_ID}",
+        "MEM0_RUN_ID": "${MEM0_RUN_ID}"
       }
     }
   }

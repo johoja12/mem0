@@ -77,3 +77,36 @@ def test_files_touched_omitted_when_no_files(monkeypatch):
     )
 
     assert "files_touched" not in captured["body"]["metadata"]
+
+
+def test_store_summary_uses_self_hosted_endpoint(monkeypatch):
+    import capture_session_summary as css
+
+    captured: dict = {}
+
+    def fake_urlopen(req, timeout=0):
+        captured["url"] = req.full_url
+        captured["headers"] = dict(req.header_items())
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        return _FakeResp()
+
+    monkeypatch.setenv("MEM0_MODE", "self_hosted")
+    monkeypatch.setenv("MEM0_BASE_URL", "http://mem0.local")
+    monkeypatch.setattr(css.urllib.request, "urlopen", fake_urlopen)
+
+    result = css.store_summary(
+        api_key="self-key",
+        summary_prompt="did some work",
+        user_id="u1",
+        session_id="s1",
+        project_id="p1",
+        branch="main",
+        files=["src/app.py"],
+    )
+
+    assert result is True
+    assert captured["url"] == "http://mem0.local/memories"
+    assert captured["headers"]["X-api-key"] == "self-key"
+    assert "Authorization" not in captured["headers"]
+    assert captured["body"]["metadata"]["app_id"] == "p1"
+    assert "app_id" not in captured["body"]

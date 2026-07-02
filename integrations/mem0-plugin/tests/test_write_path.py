@@ -68,6 +68,36 @@ def test_auto_import_post_memory_omits_empty_branch():
     assert "branch" not in captured.get("metadata", {})
 
 
+def test_auto_import_post_memory_uses_self_hosted_endpoint(monkeypatch):
+    """auto_import.post_memory routes through self-hosted Mem0 when configured."""
+    from auto_import import post_memory
+
+    captured = {}
+
+    def mock_urlopen(req, timeout=None):
+        captured["url"] = req.full_url
+        captured["headers"] = dict(req.header_items())
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        resp = MagicMock()
+        resp.status = 200
+        resp.__enter__ = lambda s: s
+        resp.__exit__ = MagicMock(return_value=False)
+        return resp
+
+    monkeypatch.setenv("MEM0_MODE", "self_hosted")
+    monkeypatch.setenv("MEM0_BASE_URL", "http://mem0.local")
+
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+        result = post_memory("self-key", "content", "user", "AGENTS.md", "proj", branch="main")
+
+    assert result is True
+    assert captured["url"] == "http://mem0.local/memories"
+    assert captured["headers"]["X-api-key"] == "self-key"
+    assert "Authorization" not in captured["headers"]
+    assert captured["body"]["metadata"]["app_id"] == "proj"
+    assert "app_id" not in captured["body"]
+
+
 def test_on_pre_compact_store_memory_uses_app_id():
     """on_pre_compact.store_memory sends app_id top-level."""
     from on_pre_compact import store_memory
@@ -104,6 +134,44 @@ def test_on_pre_compact_store_memory_uses_app_id():
     assert "expiration_date" in captured
 
 
+def test_on_pre_compact_store_memory_uses_self_hosted_endpoint(monkeypatch):
+    """on_pre_compact.store_memory routes through self-hosted Mem0 when configured."""
+    from on_pre_compact import store_memory
+
+    captured = {}
+
+    def mock_urlopen(req, timeout=None):
+        captured["url"] = req.full_url
+        captured["headers"] = dict(req.header_items())
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        resp = MagicMock()
+        resp.status = 200
+        resp.__enter__ = lambda s: s
+        resp.__exit__ = MagicMock(return_value=False)
+        return resp
+
+    monkeypatch.setenv("MEM0_MODE", "self_hosted")
+    monkeypatch.setenv("MEM0_BASE_URL", "http://mem0.local")
+
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+        result = store_memory(
+            api_key="self-key",
+            content="session state content",
+            user_id="testuser",
+            source="pre-compaction",
+            session_id="sess-123",
+            project_id="my-project",
+            branch="feat/auth",
+        )
+
+    assert result is True
+    assert captured["url"] == "http://mem0.local/memories"
+    assert captured["headers"]["X-api-key"] == "self-key"
+    assert "Authorization" not in captured["headers"]
+    assert captured["body"]["metadata"]["app_id"] == "my-project"
+    assert "app_id" not in captured["body"]
+
+
 def test_capture_compact_summary_store_uses_app_id():
     """capture_compact_summary.store_summary sends app_id top-level."""
     from capture_compact_summary import store_summary
@@ -137,6 +205,43 @@ def test_capture_compact_summary_store_uses_app_id():
     assert captured["metadata"]["branch"] == "main"
     assert captured["infer"] is True
     assert "expiration_date" in captured
+
+
+def test_capture_compact_summary_uses_self_hosted_endpoint(monkeypatch):
+    """capture_compact_summary.store_summary routes through self-hosted Mem0 when configured."""
+    from capture_compact_summary import store_summary
+
+    captured = {}
+
+    def mock_urlopen(req, timeout=None):
+        captured["url"] = req.full_url
+        captured["headers"] = dict(req.header_items())
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        resp = MagicMock()
+        resp.status = 200
+        resp.__enter__ = lambda s: s
+        resp.__exit__ = MagicMock(return_value=False)
+        return resp
+
+    monkeypatch.setenv("MEM0_MODE", "self_hosted")
+    monkeypatch.setenv("MEM0_BASE_URL", "http://mem0.local")
+
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+        result = store_summary(
+            api_key="self-key",
+            summary="compact summary text",
+            user_id="testuser",
+            session_id="sess-456",
+            project_id="my-project",
+            branch="main",
+        )
+
+    assert result is True
+    assert captured["url"] == "http://mem0.local/memories"
+    assert captured["headers"]["X-api-key"] == "self-key"
+    assert "Authorization" not in captured["headers"]
+    assert captured["body"]["metadata"]["app_id"] == "my-project"
+    assert "app_id" not in captured["body"]
 
 
 def test_no_metadata_project_id_anywhere():

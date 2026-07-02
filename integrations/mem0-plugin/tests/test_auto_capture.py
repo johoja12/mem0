@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -140,3 +141,40 @@ class TestExtractRecentExchanges:
         result = extract_recent_exchanges(lines, max_exchanges=2)
         assert len(result) == 1
         assert result[0]["role"] == "user"
+
+
+def test_store_exchange_uses_self_hosted_endpoint(monkeypatch):
+    from auto_capture import store_exchange
+
+    captured = {}
+
+    def mock_urlopen(req, timeout=None):
+        captured["url"] = req.full_url
+        captured["headers"] = dict(req.header_items())
+        captured["body"] = json.loads(req.data.decode())
+        resp = MagicMock()
+        resp.status = 200
+        resp.read.return_value = json.dumps({"results": []}).encode()
+        resp.__enter__ = lambda s: s
+        resp.__exit__ = MagicMock(return_value=False)
+        return resp
+
+    monkeypatch.setenv("MEM0_MODE", "self_hosted")
+    monkeypatch.setenv("MEM0_BASE_URL", "http://mem0.local")
+
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+        result = store_exchange(
+            api_key="self-key",
+            messages=[{"role": "user", "content": "Use pgvector for memory search."}],
+            user_id="user",
+            project_id="proj",
+            branch="main",
+            session_id="session",
+        )
+
+    assert result is True
+    assert captured["url"] == "http://mem0.local/memories"
+    assert captured["headers"]["X-api-key"] == "self-key"
+    assert "Authorization" not in captured["headers"]
+    assert captured["body"]["metadata"]["app_id"] == "proj"
+    assert "app_id" not in captured["body"]

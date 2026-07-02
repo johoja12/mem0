@@ -142,6 +142,46 @@ def test_search_memories_forwards_rerank_true():
     assert captured_body.get("rerank") is True
 
 
+def test_search_memories_uses_self_hosted_endpoint_and_filters(monkeypatch):
+    from _search import search_memories
+
+    captured = {}
+
+    def mock_urlopen(req, timeout=None):
+        captured["url"] = req.full_url
+        captured["headers"] = dict(req.header_items())
+        captured["body"] = json.loads(req.data.decode())
+        resp = MagicMock()
+        resp.read.return_value = json.dumps({"results": []}).encode()
+        resp.__enter__ = lambda s: s
+        resp.__exit__ = MagicMock(return_value=False)
+        return resp
+
+    monkeypatch.setenv("MEM0_MODE", "self_hosted")
+    monkeypatch.setenv("MEM0_BASE_URL", "http://mem0.local:8888")
+
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+        search_memories(
+            "self-key",
+            "user",
+            "proj",
+            "query",
+            metadata_type="decision",
+            metadata_filters={"branch": "main"},
+            rerank=True,
+        )
+
+    assert captured["url"] == "http://mem0.local:8888/search"
+    assert captured["headers"]["X-api-key"] == "self-key"
+    assert "Authorization" not in captured["headers"]
+    assert captured["body"] == {
+        "query": "query",
+        "top_k": 3,
+        "threshold": 0.3,
+        "filters": {"user_id": "user", "app_id": "proj", "type": "decision", "branch": "main"},
+    }
+
+
 def test_should_rerank_defaults_true(monkeypatch):
     """Regression for #5684: auto-injection reranks by default."""
     from _search import should_rerank

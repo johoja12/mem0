@@ -12,8 +12,7 @@
   "license": "Apache-2.0",
   "keywords": ["memory", "personalization", "mcp", "semantic-search"],
   "skills": "./skills/",
-  "mcpServers": "./.codex-mcp.json",
-  "hooks": "./hooks/codex-hooks.json",
+  "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Mem0",
     "shortDescription": "Persistent memory layer for AI coding workflows",
