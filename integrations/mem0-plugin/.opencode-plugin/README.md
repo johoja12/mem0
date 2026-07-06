@@ -30,7 +30,7 @@ echo 'export MEM0_HOST="http://localhost:8000"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
-`MEM0_API_URL` is also accepted as an alias for `MEM0_HOST`. Trailing slashes are trimmed automatically. When either variable is set, plugin telemetry is disabled by default; set `MEM0_TELEMETRY=true` if you want to opt back in.
+`MEM0_API_URL` is also accepted as an alias for `MEM0_HOST`, and `MEM0_BASE_URL` is supported for compatibility with the Codex Mem0 plugin. Trailing slashes are trimmed automatically. When any of these variables is set, plugin telemetry is disabled by default; set `MEM0_TELEMETRY=true` if you want to opt back in.
 
 Restart OpenCode.
 
@@ -104,7 +104,7 @@ If the `mem0` tools respond, you're all set.
 |---------|-----|
 | No tools appearing | Restart OpenCode after installing |
 | 401 Unauthorized | `echo $MEM0_API_KEY` must print your `m0-` key |
-| Self-hosted server ignored | `echo $MEM0_HOST` or `echo $MEM0_API_URL` must print your Mem0 API base URL |
+| Self-hosted server ignored | `echo $MEM0_HOST`, `echo $MEM0_API_URL`, or `echo $MEM0_BASE_URL` must print your Mem0 API base URL |
 | Plugin not loading | Run `opencode plugin @mem0/opencode-plugin` again |
 
 ## License

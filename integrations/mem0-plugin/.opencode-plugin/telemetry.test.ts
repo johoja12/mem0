@@ -1,12 +1,21 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { buildEvent, captureEvent, isTelemetryEnabled } from "./telemetry";
 
 const KEY = "m0-testkey123";
 
-afterEach(() => {
+function clearTelemetryEnv() {
   delete process.env.MEM0_TELEMETRY;
   delete process.env.MEM0_HOST;
   delete process.env.MEM0_API_URL;
+  delete process.env.MEM0_BASE_URL;
+}
+
+beforeEach(() => {
+  clearTelemetryEnv();
+});
+
+afterEach(() => {
+  clearTelemetryEnv();
 });
 
 describe("opencode telemetry", () => {
@@ -52,7 +61,7 @@ describe("opencode telemetry", () => {
   });
 
   test("MEM0_TELEMETRY can opt back in while self-hosted", () => {
-    process.env.MEM0_API_URL = "http://localhost:8000";
+    process.env.MEM0_BASE_URL = "http://localhost:8000";
     process.env.MEM0_TELEMETRY = "true";
     expect(isTelemetryEnabled()).toBe(true);
     expect(buildEvent("session_start", {}, KEY)).not.toBeNull();

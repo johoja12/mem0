@@ -110,9 +110,158 @@ function loadGlobalSearch(): boolean {
 }
 
 function getMem0Host(): string | undefined {
-  const raw = process.env.MEM0_HOST ?? process.env.MEM0_API_URL;
+  const raw = process.env.MEM0_HOST ?? process.env.MEM0_API_URL ?? process.env.MEM0_BASE_URL;
   if (!raw) return undefined;
   return raw.replace(/\/+$/, "");
+}
+
+function flattenSelfHostedFilters(filters: any): Record<string, any> | undefined {
+  if (!filters || typeof filters !== "object") return undefined;
+  const out: Record<string, any> = {};
+  const visit = (node: any) => {
+    if (!node || typeof node !== "object") return;
+    for (const [key, value] of Object.entries(node)) {
+      if ((key === "AND" || key === "OR") && Array.isArray(value)) {
+        value.forEach(visit);
+      } else if (key === "metadata" && value && typeof value === "object") {
+        Object.assign(out, value);
+      } else if (value !== undefined && value !== null && value !== "*") {
+        out[key] = value;
+      }
+    }
+  };
+  visit(filters);
+  return Object.keys(out).length ? out : undefined;
+}
+
+function withoutUndefined(obj: Record<string, any>): Record<string, any> {
+  return Object.fromEntries(Object.entries(obj).filter(([, value]) => value !== undefined));
+}
+
+class SelfHostedMemoryClient {
+  client: { get: (path: string) => Promise<{ data: any }> };
+
+  constructor(private options: { apiKey: string; host: string }) {
+    this.client = {
+      get: async (path: string) => ({data: await this.request("GET", path)}),
+    };
+  }
+
+  private async request(method: string, path: string, body?: any): Promise<any> {
+    const response = await fetch(`${this.options.host}${path}`, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": this.options.apiKey,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    const data = text ? JSON.parse(text) : {};
+    if (!response.ok) {
+      throw new Error(`Mem0 self-hosted ${method} ${path} failed: ${response.status}`);
+    }
+    return data;
+  }
+
+  private query(path: string, params: Record<string, any>): string {
+    const qs = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== null && value !== "*") qs.set(key, String(value));
+    }
+    const s = qs.toString();
+    return s ? `${path}?${s}` : path;
+  }
+
+  async add(messages: Array<{ role: string; content: string }>, options: any = {}) {
+    const metadata = {...(options.metadata ?? {})};
+    if (options.app_id) metadata.app_id = options.app_id;
+    return this.request("POST", "/memories", withoutUndefined({
+      messages,
+      user_id: options.user_id,
+      agent_id: options.agent_id,
+      run_id: options.run_id,
+      metadata,
+      infer: options.infer,
+      expiration_date: options.expiration_date,
+      memory_type: options.memory_type,
+      prompt: options.prompt,
+    }));
+  }
+
+  async search(query: string, options: any = {}) {
+    return this.request("POST", "/search", withoutUndefined({
+      query,
+      filters: flattenSelfHostedFilters(options.filters),
+      top_k: options.topK ?? options.top_k,
+      threshold: options.threshold,
+      explain: options.explain,
+      show_expired: options.show_expired,
+    }));
+  }
+
+  async getAll(options: any = {}) {
+    const filters = flattenSelfHostedFilters(options.filters) ?? {};
+    const data = await this.request("GET", this.query("/memories", {
+      user_id: filters.user_id,
+      agent_id: filters.agent_id,
+      run_id: filters.run_id,
+      top_k: options.pageSize ?? options.page_size,
+      show_expired: options.show_expired,
+    }));
+    if (!filters.app_id) return data;
+    const arr = data?.results ?? data;
+    if (!Array.isArray(arr)) return data;
+    const filtered = arr.filter((m: any) => m?.metadata?.app_id === filters.app_id || m?.app_id === filters.app_id);
+    return Array.isArray(data) ? filtered : {...data, results: filtered, count: filtered.length};
+  }
+
+  async get(id: string) {
+    return this.request("GET", `/memories/${encodeURIComponent(id)}`);
+  }
+
+  async update(id: string, options: any = {}) {
+    return this.request("PUT", `/memories/${encodeURIComponent(id)}`, withoutUndefined({
+      text: options.text,
+      metadata: options.metadata,
+      expiration_date: options.expiration_date,
+    }));
+  }
+
+  async delete(id: string) {
+    return this.request("DELETE", `/memories/${encodeURIComponent(id)}`);
+  }
+
+  async deleteAll(options: any = {}) {
+    return this.request("DELETE", this.query("/memories", {
+      user_id: options.user_id,
+      agent_id: options.agent_id,
+      run_id: options.run_id,
+    }));
+  }
+
+  async deleteUsers(options: any = {}) {
+    const entity = [
+      ["user", options.userId],
+      ["agent", options.agentId],
+      ["app", options.appId],
+      ["run", options.runId],
+    ].find(([, id]) => id);
+    if (!entity) throw new Error("entity id is required");
+    return this.request("DELETE", `/entities/${entity[0]}/${encodeURIComponent(String(entity[1]))}`);
+  }
+
+  async users(_options: any = {}) {
+    return this.request("GET", "/entities");
+  }
+
+  async getProject(_options: any = {}) {
+    return {};
+  }
+
+  async updateProject(_options: any = {}) {
+    return {};
+  }
 }
 
 /**
@@ -141,7 +290,7 @@ function apiKeyFingerprint(apiKey: string): string {
   return createHash("sha256").update(apiKey).digest("hex").slice(0, 16);
 }
 
-async function autoSetupCategories(mem0: MemoryClient, apiKey: string): Promise<void> {
+async function autoSetupCategories(mem0: any, apiKey: string): Promise<void> {
   const stateDir = join(homedir(), ".mem0");
   const stateFile = join(stateDir, "categories_setup.json");
   const keyFp = apiKeyFingerprint(apiKey);
@@ -282,7 +431,9 @@ const Mem0Plugin: Plugin = async (ctx) => {
   }
 
   const mem0Host = getMem0Host();
-  const mem0 = new MemoryClient({apiKey, ...(mem0Host ? {host: mem0Host} : {})});
+  const mem0 = mem0Host
+    ? new SelfHostedMemoryClient({apiKey, host: mem0Host})
+    : new MemoryClient({apiKey});
   const userId = await getUserId();
   const appId = await getProjectId($);
   const branch = await getBranch($);
