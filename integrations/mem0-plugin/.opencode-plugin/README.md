@@ -22,6 +22,16 @@ Get your API key (free): [app.mem0.ai/dashboard/api-keys](https://app.mem0.ai/da
 echo 'export MEM0_API_KEY="m0-your-key"' >> ~/.zshrc && source ~/.zshrc
 ```
 
+For a self-hosted Mem0 server, point the plugin at your API endpoint:
+
+```bash
+echo 'export MEM0_API_KEY="your-self-hosted-api-key"' >> ~/.zshrc
+echo 'export MEM0_HOST="http://localhost:8000"' >> ~/.zshrc
+source ~/.zshrc
+```
+
+`MEM0_API_URL` is also accepted as an alias for `MEM0_HOST`. Trailing slashes are trimmed automatically. When either variable is set, plugin telemetry is disabled by default; set `MEM0_TELEMETRY=true` if you want to opt back in.
+
 Restart OpenCode.
 
 ## What's included
@@ -94,6 +104,7 @@ If the `mem0` tools respond, you're all set.
 |---------|-----|
 | No tools appearing | Restart OpenCode after installing |
 | 401 Unauthorized | `echo $MEM0_API_KEY` must print your `m0-` key |
+| Self-hosted server ignored | `echo $MEM0_HOST` or `echo $MEM0_API_URL` must print your Mem0 API base URL |
 | Plugin not loading | Run `opencode plugin @mem0/opencode-plugin` again |
 
 ## License

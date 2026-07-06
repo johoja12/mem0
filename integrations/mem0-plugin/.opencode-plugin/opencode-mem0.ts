@@ -109,6 +109,12 @@ function loadGlobalSearch(): boolean {
   return loadSettings().global_search === true;
 }
 
+function getMem0Host(): string | undefined {
+  const raw = process.env.MEM0_HOST ?? process.env.MEM0_API_URL;
+  if (!raw) return undefined;
+  return raw.replace(/\/+$/, "");
+}
+
 /**
  * The user's persisted default memory scope (set via the `mem0-scope` skill).
  * Read fresh so a scope change takes effect on the next memory operation without
@@ -275,7 +281,8 @@ const Mem0Plugin: Plugin = async (ctx) => {
     return {};
   }
 
-  const mem0 = new MemoryClient({apiKey});
+  const mem0Host = getMem0Host();
+  const mem0 = new MemoryClient({apiKey, ...(mem0Host ? {host: mem0Host} : {})});
   const userId = await getUserId();
   const appId = await getProjectId($);
   const branch = await getBranch($);
@@ -390,6 +397,7 @@ Identity context (resolved at plugin startup):
         output.env.MEM0_SESSION_ID = sessionId;
         output.env.MEM0_BRANCH = branch;
         output.env.MEM0_GLOBAL_SEARCH = globalSearch ? "true" : "false";
+        if (mem0Host) output.env.MEM0_HOST = mem0Host;
       }
     },
 
@@ -669,6 +677,9 @@ Identity context (resolved at plugin startup):
           systemContext.push(
             `Always include user_id="${userId}" and app_id="${appId}" in every search_memories filter and add_memory call.`,
           );
+        }
+        if (mem0Host) {
+          systemContext.push(`Mem0 is configured to use self-hosted API endpoint: ${mem0Host}`);
         }
 
         if (memoryCount === 0) {

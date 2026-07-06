@@ -43,6 +43,8 @@ const PLUGIN_VERSION = _loadPluginVersion();
 
 export function isTelemetryEnabled(): boolean {
   const val = process.env.MEM0_TELEMETRY;
+  const hasSelfHostedApi = Boolean(process.env.MEM0_HOST || process.env.MEM0_API_URL);
+  if (hasSelfHostedApi && val === undefined) return false;
   if (val === undefined) return true;
   const s = val.toLowerCase();
   return s !== "false" && s !== "0" && s !== "no" && s !== "off";

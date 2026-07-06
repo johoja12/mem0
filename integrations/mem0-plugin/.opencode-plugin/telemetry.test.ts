@@ -5,6 +5,8 @@ const KEY = "m0-testkey123";
 
 afterEach(() => {
   delete process.env.MEM0_TELEMETRY;
+  delete process.env.MEM0_HOST;
+  delete process.env.MEM0_API_URL;
 });
 
 describe("opencode telemetry", () => {
@@ -41,6 +43,19 @@ describe("opencode telemetry", () => {
     process.env.MEM0_TELEMETRY = "false";
     expect(isTelemetryEnabled()).toBe(false);
     expect(buildEvent("session_start", {}, KEY)).toBeNull();
+  });
+
+  test("self-hosted API disables telemetry by default", () => {
+    process.env.MEM0_HOST = "http://localhost:8000";
+    expect(isTelemetryEnabled()).toBe(false);
+    expect(buildEvent("session_start", {}, KEY)).toBeNull();
+  });
+
+  test("MEM0_TELEMETRY can opt back in while self-hosted", () => {
+    process.env.MEM0_API_URL = "http://localhost:8000";
+    process.env.MEM0_TELEMETRY = "true";
+    expect(isTelemetryEnabled()).toBe(true);
+    expect(buildEvent("session_start", {}, KEY)).not.toBeNull();
   });
 
   test("captureEvent never throws (and sends nothing when opted out)", () => {
